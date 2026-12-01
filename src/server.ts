@@ -33,7 +33,8 @@ const serverOpts=parseServerOptions();
 const {port,host,site}=serverOpts;
 const dist=join(root,'dist');
 const hasDist=await access(join(dist,'index.html')).then(()=>true,()=>false);
-const vite=hasDist?undefined:await (await import('vite')).createServer({root,server:{middlewareMode:true,hmr:false},appType:'spa'});
+const useViteMiddleware=serverOpts.devMode||!hasDist;
+const vite=useViteMiddleware?await (await import('vite')).createServer({root,server:{middlewareMode:true,hmr:false,allowedHosts:true},appType:'spa'}):undefined;
 
 const exportFiles=new Set([
   'final.mp4','preview.mp4','cover.png','thumbnail.png','contact-sheet.png',
@@ -166,11 +167,15 @@ const server=createServer(async (req,res)=>{
     const url=new URL(req.url??'/',site);
 
     if(method==='POST'||method==='PATCH'||method==='DELETE'){
-      if(!isAllowedOrigin(req.headers.origin,req.headers.host,serverOpts))return json(res,{error:'Nguồn yêu cầu không hợp lệ.'},403);
-      if(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')return json(res,{error:'Hành động phải đến từ Studio.'},403);
+      const forwardedHost=typeof req.headers['x-forwarded-host']==='string'?req.headers['x-forwarded-host']:undefined;
+      if(!isAllowedOrigin(req.headers.origin,req.headers.host,serverOpts,forwardedHost))return json(res,{error:'Nguồn yêu cầu không hợp lệ.'},403);
+      const fetchSite=req.headers['sec-fetch-site'];
+      const allowedFetchSite=serverOpts.loopbackOnly?fetchSite==='same-origin':(fetchSite==='same-origin'||fetchSite==='same-site');
+      if(fetchSite&&!allowedFetchSite)return json(res,{error:'Hành động phải đến từ Studio.'},403);
     }
 
-    // Core identity & lifecycle
+    // Core identity, health & lifecycle
+    if(method==='GET'&&url.pathname==='/api/health')return json(res,{ok:true,offlineOnly:true,devMode:serverOpts.devMode});
     if(method==='GET'&&url.pathname==='/api/identity')return json(res,{name:'Twist Factory',project:root,offlineOnly:true});
     if(method==='POST'&&url.pathname==='/api/shutdown'){
       const token=process.env.TWIST_LAUNCHER_TOKEN;
@@ -386,9 +391,14 @@ const server=createServer(async (req,res)=>{
       return await sendFile(req,res,join(dir,file),url.searchParams.has('download'));
     }
 
-    if(url.pathname.startsWith('/api/'))return json(res,{error:'Không có chức năng này.'},404);
+    if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return json(res,{error:'Không tìm thấy chức năng API: '+url.pathname},404);
     if(method==='GET'||method==='HEAD'){
       if(vite){
+        if(method==='HEAD'&&url.pathname==='/'){
+          res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});
+          res.end();
+          return;
+        }
         await new Promise<void>((resolveVite,rejectVite)=>vite.middlewares(req,res,(err:unknown)=>err?rejectVite(err):resolveVite()));
         return;
       }
@@ -399,15 +409,21 @@ const server=createServer(async (req,res)=>{
     return json(res,{error:'Yêu cầu không hợp lệ.'},405);
   }catch(error){
     if(res.headersSent){res.end();return;}
-    const detail=error instanceof z.ZodError?error.issues.slice(0,3).map(i=>i.path.join('.')+' · '+i.message).join(' / '):
-      error instanceof Error?error.message:String(error);
+    const isSyntax=error instanceof SyntaxError;
+    const detail=error instanceof z.ZodError
+      ?error.issues.slice(0,3).map(i=>i.path.join('.')+' · '+i.message).join(' / ')
+      :isSyntax?'Dữ liệu JSON gửi lên không hợp lệ.'
+      :error instanceof Error?error.message:'Lỗi xử lý máy chủ nội bộ.';
     json(res,{error:detail},400);
   }
 });
 
 await mkdir(dataDir,{recursive:true});
 server.on('error',(error)=>{console.error(error.message);process.exitCode=1;});
-server.listen(port,host,()=>{resumeStartup();console.log('TWIST FACTORY '+site);});
+server.listen(port,host,()=>{
+  try{resumeStartup();}catch(err){console.error('resumeStartup error:',err);}
+  console.log('TWIST FACTORY '+site);
+});
 
 async function shutdown(){
   server.close();

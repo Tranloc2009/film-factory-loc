@@ -1,6 +1,7 @@
 export interface ServerOptions {
   port: number;
   host: string;
+  devMode: boolean;
   loopbackOnly: boolean;
   site: string;
   allowedHosts: Set<string>;
@@ -24,17 +25,20 @@ export function parseServerOptions(
   argv: readonly string[] = process.argv.slice(2),
   env: NodeJS.ProcessEnv = process.env,
 ): ServerOptions {
-  const rawPort = readFlag(argv, 'port') ?? env.TWIST_PORT ?? env.PORT ?? '4177';
+  const devMode = argv.includes('--dev');
+  const rawPort = readFlag(argv, 'port') ?? env.TWIST_PORT ?? env.PORT ?? (devMode ? '3000' : '4177');
   const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw Error('Cổng Studio không hợp lệ.');
   }
-  const host = (readFlag(argv, 'host') ?? env.TWIST_HOST ?? '127.0.0.1').trim() || '127.0.0.1';
+  const explicitHost = readFlag(argv, 'host') ?? env.TWIST_HOST;
+  const defaultHost = devMode || (env.PORT && !env.TWIST_PORT) ? '0.0.0.0' : '127.0.0.1';
+  const host = (explicitHost ?? defaultHost).trim() || defaultHost;
   const loopbackOnly = host === '127.0.0.1' || host === 'localhost' || host === '::1';
   const siteHost = loopbackOnly ? '127.0.0.1' : host === '0.0.0.0' ? '127.0.0.1' : host;
   const site = 'http://' + siteHost + ':' + port;
   const allowedHosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
-  return { port, host, loopbackOnly, site, allowedHosts };
+  return { port, host, devMode, loopbackOnly, site, allowedHosts };
 }
 
 export function isAllowedHost(hostHeader: string | undefined, opts: ServerOptions): boolean {
@@ -47,11 +51,17 @@ export function isAllowedOrigin(
   originHeader: string | undefined,
   hostHeader: string | undefined,
   opts: ServerOptions,
+  forwardedHostHeader?: string | undefined,
 ): boolean {
   if (!originHeader) return true;
-  const originHost = originHeader.replace(/^https?:\/\//, '');
+  const originHost = originHeader.replace(/^https?:\/\//, '').split('/')[0];
   if (opts.loopbackOnly) return opts.allowedHosts.has(originHost);
-  return Boolean(hostHeader && (originHost === hostHeader || opts.allowedHosts.has(originHost)));
+  const forwardedHost = forwardedHostHeader?.split(',')[0]?.trim();
+  const validTargets = [hostHeader, forwardedHost].filter((h): h is string => Boolean(h));
+  return Boolean(
+    opts.allowedHosts.has(originHost) ||
+    validTargets.some(target => originHost === target || originHost.split(':')[0] === target.split(':')[0]),
+  );
 }
 
 export function contentSecurityPolicy(opts: ServerOptions, viteMode: boolean): string {

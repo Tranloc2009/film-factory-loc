@@ -49,9 +49,23 @@ test('host, origin, and CSP checks enforce loopback locally and allow preview ho
     true,
   );
   assert.equal(
-    isAllowedOrigin('https://other.example', 'ais-dev-example.run.app', hosted),
+    isAllowedOrigin('https://ais-dev-example.run.app', 'localhost:3000', hosted, 'ais-dev-example.run.app'),
+    true,
+  );
+  assert.equal(
+    isAllowedOrigin('https://other.example', 'localhost:3000', hosted, 'ais-dev-example.run.app'),
     false,
   );
   assert.doesNotMatch(contentSecurityPolicy(hosted, false), /frame-ancestors 'none'/);
   assert.match(contentSecurityPolicy(hosted, true), /script-src 'self' 'unsafe-inline'/);
+
+  const cloudPort = parseServerOptions([], { PORT: '3000' });
+  assert.equal(cloudPort.port, 3000);
+  assert.equal(cloudPort.host, '0.0.0.0');
+  assert.equal(cloudPort.loopbackOnly, false);
+
+  const localTwistPort = parseServerOptions([], { TWIST_PORT: '4177' });
+  assert.equal(localTwistPort.host, '127.0.0.1');
+  assert.equal(localTwistPort.loopbackOnly, true);
 });
+

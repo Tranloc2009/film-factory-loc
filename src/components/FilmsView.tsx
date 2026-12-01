@@ -73,7 +73,7 @@ export function FilmsView({
       return;
     }
     const id = selectedFilm.id;
-    void fetch(`/media/${id}/storyboard.json`).then(r => r.ok ? r.json() : null).then((d: Film | null) => {
+    void api<Film>(`/media/${id}/storyboard.json`).then(d => {
       setBoard(d);
       if (d) {
         setCoverSceneId(d.shots[0]?.id ?? '');
@@ -82,8 +82,8 @@ export function FilmsView({
         setRevSub(d.story.subtitleStyle);
       }
     }).catch(() => {});
-    void fetch(`/media/${id}/quality-report.json`).then(r => r.ok ? r.json() : null).then(setQuality).catch(() => {});
-    void fetch(`/media/${id}/metadata.json`).then(r => r.ok ? r.json() : null).then(setMeta).catch(() => {});
+    void api<QualityReportData>(`/media/${id}/quality-report.json`).then(setQuality).catch(() => {});
+    void api<MetadataData>(`/media/${id}/metadata.json`).then(setMeta).catch(() => {});
     setCoverBust(Date.now());
   }, [selectedFilm?.id]);
 

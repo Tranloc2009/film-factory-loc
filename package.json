@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --experimental-strip-types src/server.ts --port 3000 --host 0.0.0.0",
+    "dev": "node --experimental-strip-types src/server.ts --dev",
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit",
     "start": "node --experimental-strip-types src/server.ts",

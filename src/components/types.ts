@@ -95,12 +95,87 @@ export interface AnalyticsDashboardData {
   disclaimer: string;
 }
 
-export async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!res.ok) throw Error((data as {error?: string}).error ?? res.statusText);
+export const HTML_API_ERROR_MESSAGE =
+  'Backend API chưa được kết nối. Server đang trả về HTML thay vì JSON. Hãy kiểm tra Node.js backend và Preview runtime.';
+
+export function isHtmlPayload(contentType: string, bodyText: string): boolean {
+  const ct = contentType.toLowerCase();
+  if (ct.includes('text/html') || ct.includes('application/xhtml+xml')) return true;
+  const trimmed = bodyText.trimStart().toLowerCase();
+  return (
+    trimmed.startsWith('<!doctype html') ||
+    trimmed.startsWith('<html') ||
+    trimmed.startsWith('<head') ||
+    trimmed.startsWith('<body') ||
+    /^<[a-z!][\s\S]*>/i.test(trimmed.slice(0, 120))
+  );
+}
+
+export function parseApiResponseText<T = unknown>(
+  url: string,
+  status: number,
+  statusText: string,
+  contentType: string,
+  text: string,
+): T {
+  const endpoint = url.split('?')[0] || url;
+  const statusTag = `(${endpoint} · HTTP ${status})`;
+
+  if (isHtmlPayload(contentType, text)) {
+    throw new Error(`${HTML_API_ERROR_MESSAGE} ${statusTag}`);
+  }
+
+  const ct = contentType.toLowerCase();
+  const expectsJson = ct.includes('application/json') || ct.includes('+json');
+
+  if (!text.trim()) {
+    if (status < 200 || status >= 300) {
+      throw new Error(`Yêu cầu API thất bại ${statusTag}: ${statusText || 'Không có nội dung phản hồi.'}`);
+    }
+    return {} as T;
+  }
+
+  if (!expectsJson) {
+    let parsedFallback: unknown;
+    try {
+      parsedFallback = JSON.parse(text);
+    } catch {
+      throw new Error(
+        `Phản hồi từ API không phải JSON hợp lệ ${statusTag} (Content-Type: ${contentType || 'không xác định'}).`,
+      );
+    }
+    if (status < 200 || status >= 300) {
+      const msg = (parsedFallback as {error?: string})?.error ?? statusText ?? 'Lỗi máy chủ.';
+      throw new Error(`${msg} ${statusTag}`);
+    }
+    return parsedFallback as T;
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Không thể phân tích JSON từ API ${statusTag}.`);
+  }
+
+  if (status < 200 || status >= 300) {
+    const serverMsg =
+      data && typeof data === 'object' && typeof (data as {error?: unknown}).error === 'string'
+        ? (data as {error: string}).error
+        : statusText || 'Yêu cầu thất bại.';
+    throw new Error(`${serverMsg} ${statusTag}`);
+  }
+
   return data as T;
+}
+
+export async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const res = await fetch(url, {...init, headers});
+  const text = await res.text();
+  const contentType = res.headers.get('content-type') ?? '';
+  return parseApiResponseText<T>(url, res.status, res.statusText, contentType, text);
 }
 
 export function formatBytes(bytes: number): string {
