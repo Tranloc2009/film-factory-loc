@@ -1,0 +1,2035 @@
+# TWIST FACTORY — PROFESSIONAL OFFLINE ANIMATION & TIKTOK PRODUCTION STUDIO
+
+## PROJECT DIRECTIVE
+
+Repository: https://github.com/Tranloc2009/film2
+
+Default branch: main
+
+Product: TWIST FACTORY
+
+Mission: Transform the existing application into a professional, offline-first, script-to-animation production studio optimized for TikTok storytelling, cinematic animated shorts, mystery stories, psychological thrillers and multi-twist narratives.
+
+The owner will write prompts, scripts, storyboards and generate visual assets using external AI tools such as ChatGPT, Gemini, or other services.
+
+TWIST FACTORY will NOT write scripts using AI APIs.
+
+TWIST FACTORY will NOT call Gemini API, OpenAI API, Claude API, or any other paid AI API.
+
+TWIST FACTORY will NOT require Ollama or any local language model.
+
+The application must operate using deterministic algorithms, imported creative assets, reusable animation systems, Remotion, SVG, React, Node.js, FFmpeg and local TTS.
+
+The user should be able to import a screenplay, assign or import visual assets, press PRODUCE, and receive a polished TikTok-ready video.
+
+This is a production application, not a prototype.
+
+Do not rebuild the project from scratch.
+
+Do not remove existing working features without a verified technical reason.
+
+Do not merely produce a design document. Inspect, implement, test and verify the existing repository.
+
+---
+
+# PART 1 — NON-NEGOTIABLE ARCHITECTURE
+
+## 1.1 Remove all runtime AI API dependencies
+
+Completely remove runtime dependencies on:
+
+- Google Gemini API.
+- Google GenAI SDK.
+- OpenAI API.
+- Claude API.
+- Ollama.
+- Any remote LLM provider.
+- Any paid image-generation API.
+- Any paid video-generation API.
+- Any automatic cloud AI service.
+
+Specifically inspect and refactor:
+
+- src/story.ts
+- src/queue.ts
+- src/server.ts
+- src/app.tsx
+- src/components/GeminiSettings.tsx
+- src/components/ScreenplayPreview.tsx
+- test/gemini.test.ts
+- package.json
+- .env.example
+- README.md
+- ARCHITECTURE.md
+- PROGRESS.md
+- KNOWN_ISSUES.md
+
+Remove:
+
+- @google/genai.
+- GEMINI_API_KEY.
+- GEMINI_MODEL.
+- Gemini provider classes.
+- Gemini generation endpoints.
+- Gemini connection checks.
+- Gemini-specific settings.
+- Gemini-specific usage statistics.
+- Gemini API cache.
+- AI provider health indicators.
+
+Do not delete useful script parsing and schema validation code from src/story.ts. Separate the manual screenplay importer from the obsolete AI provider implementation.
+
+Preserve the existing Story schema and old sample projects.
+
+The final application must not make any AI network requests during normal operation.
+
+The only external network access allowed should be explicitly requested downloads or optional user-initiated updates.
+
+## 1.2 Preserve the existing local engine
+
+Preserve and improve:
+
+- React.
+- TypeScript.
+- Vite.
+- Node.js.
+- Remotion.
+- Three.js if useful for actual visual improvements.
+- SVG animation.
+- FFmpeg.
+- Piper TTS.
+- eSpeak NG.
+- SQLite or existing local JSON persistence where appropriate.
+
+Do not introduce a large unnecessary framework.
+
+The system must continue working on Windows.
+
+Support the existing launcher workflow:
+
+- Setup-Studio.cmd
+- Setup-Voice.cmd
+- Start-Studio.cmd
+- Stop-Studio.cmd
+
+Use one consistent package manager.
+
+The current repository contains bun.lock while Setup-Studio.cmd uses npm ci and no package-lock.json is present. Resolve this installation mismatch. Prefer a valid npm package-lock.json if keeping the existing npm-based Windows installer.
+
+## 1.3 AI Studio Preview compatibility
+
+The application must support two runtime modes:
+
+LOCAL WINDOWS:
+- Bind to 127.0.0.1.
+- Default port 4177.
+- Use local persistent storage.
+- Use local Chrome or Edge for Remotion.
+
+HOSTED PREVIEW:
+- Bind to 0.0.0.0.
+- Respect the platform-provided PORT and HOST variables.
+- Preserve the TWIST_PORT override if needed.
+- Use TWIST_DATA_DIR where supported.
+- Serve the frontend and backend correctly.
+- Respect actual platform Host and Origin values.
+- Maintain appropriate security controls.
+
+Do not request GEMINI_API_KEY or any other AI API secret.
+
+Do not deploy to Cloud Run unless explicitly requested.
+
+---
+
+# PART 2 — PRODUCT VISION
+
+TWIST FACTORY must become a production pipeline that can take an externally authored screenplay and turn it into a polished short animated film.
+
+Core workflow:
+
+IMPORT SCRIPT
+→ PARSE SCRIPT
+→ VALIDATE STORY
+→ BUILD SCENE PLAN
+→ IMPORT / ASSIGN ASSETS
+→ CHARACTER CONSISTENCY
+→ CINEMATIC SHOT PLANNING
+→ ANIMATION
+→ AUDIO
+→ SUBTITLES
+→ VIDEO COMPOSITION
+→ RENDER
+→ QUALITY CONTROL
+→ EXPORT.
+
+Every stage must be independently reusable.
+
+Do not make the user repeat work when they change one scene.
+
+Cache valid work products and invalidate only affected stages.
+
+The user should not need to understand JavaScript, JSON internals, FFmpeg or Remotion.
+
+---
+
+# PART 3 — SCREENPLAY IMPORT STUDIO
+
+This is the primary entry point.
+
+The user writes the screenplay using external AI and imports the result.
+
+Support the following input formats:
+
+1. Structured Story JSON matching the existing Story schema.
+2. Markdown screenplay.
+3. Plain TXT screenplay.
+4. SRT subtitles.
+5. VTT subtitles.
+6. Imported voice recordings.
+7. A ZIP production package containing a screenplay and associated assets.
+
+Optionally support DOCX import using a stable local parser if it does not compromise installation reliability.
+
+## 3.1 Structured screenplay format
+
+Preserve backward compatibility with existing Story JSON.
+
+Introduce a versioned Production Manifest separate from the existing Story schema.
+
+Suggested structure:
+
+{
+  "schemaVersion": 1,
+  "story": {},
+  "production": {
+    "profile": "tiktok-story",
+    "aspectRatio": "9:16",
+    "fps": 30,
+    "scenes": [
+      {
+        "sceneId": "scene-1",
+        "backgroundAssetId": null,
+        "foregroundAssetIds": [],
+        "characterAssets": {},
+        "propAssets": [],
+        "videoAssetId": null,
+        "camera": {
+          "preset": "dolly-in"
+        }
+      }
+    ],
+    "audio": {
+      "voiceTracks": [],
+      "musicTrackId": null,
+      "soundEffects": []
+    }
+  }
+}
+
+This is an example contract, not a hardcoded format. Design the actual validated schema around the existing Story type.
+
+Keep Story content separate from production-specific settings.
+
+Do not break old story JSON files.
+
+## 3.2 Markdown screenplay format
+
+Support a readable screenplay template such as:
+
+# TITLE: THE MESSAGE FROM TOMORROW
+
+LANGUAGE: English
+GENRE: Mystery
+DURATION: 75 seconds
+
+## SCENE 01 — APARTMENT — NIGHT
+
+DURATION: 6 seconds
+
+VISUAL:
+A young man receives a message from an unknown number.
+
+NARRATION:
+At exactly midnight, my phone received a message from tomorrow.
+
+CHARACTER:
+student
+
+ACTION:
+read-message
+
+EXPRESSION:
+surprised
+
+CAMERA:
+close-up
+
+CAMERA_MOVE:
+dolly-in
+
+LIGHTING:
+phone
+
+SOUND:
+ping
+
+MUSIC:
+tense
+
+## SCENE 02 — HALLWAY — NIGHT
+
+...
+
+TWIST 01:
+The sender is the protagonist himself.
+
+CLUES:
+scene-1, scene-2
+
+The importer must understand these fields and map them to existing valid scene IDs and enums.
+
+Do not silently discard unsupported fields.
+
+Display warnings and ask for correction when required.
+
+## 3.3 Script Import Wizard
+
+Create a beginner-friendly import wizard:
+
+STEP 1 — Select source.
+
+STEP 2 — Detect format.
+
+STEP 3 — Parse scenes.
+
+STEP 4 — Identify characters.
+
+STEP 5 — Identify locations and props.
+
+STEP 6 — Validate durations.
+
+STEP 7 — Review scene list.
+
+STEP 8 — Assign assets.
+
+STEP 9 — Save production project.
+
+Show a preview of every scene before production.
+
+The user must be able to edit:
+
+- Scene title.
+- Narration.
+- Dialogue.
+- Duration.
+- Character.
+- Action.
+- Emotion.
+- Location.
+- Camera.
+- Lighting.
+- Sound effects.
+- Transition.
+- Visual description.
+
+Do not rewrite the story or invent new plot events during import.
+
+The user owns the screenplay.
+
+---
+
+# PART 4 — EXTERNAL AI HANDOFF TOOLKIT
+
+Although the studio has no AI API, make it easy for the user to work with external AI.
+
+Create a section called:
+
+EXTERNAL WRITER TOOLKIT
+
+It must provide:
+
+1. Copy screenplay-generation prompt.
+2. Copy storyboard-generation prompt.
+3. Copy JSON schema.
+4. Copy character bible template.
+5. Copy scene visual prompt template.
+6. Copy asset-generation prompt template.
+7. Copy screenplay repair prompt.
+8. Export all production instructions as TXT or Markdown.
+
+The templates must be generated locally using the actual Story schema and asset enums.
+
+For example, the screenplay-generation prompt should instruct an external AI to:
+
+- Create an original story.
+- Write a compelling hook.
+- Develop two or three logical plot twists.
+- Plant clues before every reveal.
+- Preserve character consistency.
+- Create scenes matching the selected duration.
+- Produce visual descriptions.
+- Select only supported characters, locations, actions and camera presets.
+- Return valid Story JSON.
+- Never include explanatory text outside the JSON.
+
+Provide an optional production profile in the prompt builder:
+
+- TikTok Discovery.
+- TikTok Story.
+- TikTok Creator Rewards Candidate.
+- Serialized Mystery.
+- Psychological Thriller.
+
+The toolkit only generates static prompt templates and copies text.
+
+It must never call an AI model.
+
+## Script validation repair prompt
+
+If an imported screenplay fails validation, show:
+
+- Exact error.
+- Scene ID.
+- Invalid field.
+- Expected enum.
+- Suggested correction.
+
+Provide a button:
+
+COPY REPAIR PROMPT
+
+The prompt should contain the original script, validation errors and expected schema.
+
+The user can send it to an external AI and import the corrected result.
+
+Never silently change the meaning of the screenplay.
+
+---
+
+# PART 5 — PROFESSIONAL ASSET LIBRARY
+
+The current renderer relies heavily on procedural SVG art.
+
+Improve this substantially.
+
+The user must be able to bring externally generated images, illustrations, character cutouts, backgrounds, music and sound effects into the studio.
+
+## 5.1 Supported assets
+
+Images:
+
+- PNG.
+- JPG / JPEG.
+- WebP.
+- SVG, after sanitization.
+
+Video:
+
+- MP4.
+- WebM.
+- Other formats only if the local FFmpeg build supports decoding.
+
+Audio:
+
+- WAV.
+- MP3.
+- M4A.
+- OGG.
+
+Subtitles:
+
+- SRT.
+- VTT.
+
+Production packages:
+
+- ZIP with a validated manifest.
+
+## 5.2 Asset categories
+
+Create these categories:
+
+- Character.
+- Character Expression.
+- Character Pose.
+- Background.
+- Foreground.
+- Prop.
+- Overlay.
+- Video Footage.
+- Music.
+- Sound Effect.
+- Voice Recording.
+- Subtitle.
+- Font.
+
+Every asset needs:
+
+- Asset ID.
+- Name.
+- Category.
+- File type.
+- Dimensions.
+- Duration if applicable.
+- File size.
+- Transparency information.
+- Tags.
+- Character association.
+- Source.
+- License.
+- Commercial-use confirmation.
+- Created date.
+
+Support SHA-256 duplicate detection.
+
+Do not duplicate identical files unnecessarily.
+
+## 5.3 Character Bible
+
+Create a Character Bible.
+
+Each character must have:
+
+- Character ID.
+- Display name.
+- Description.
+- Appearance.
+- Hair.
+- Face.
+- Clothing.
+- Body proportions.
+- Primary color palette.
+- Voice profile.
+- Reference images.
+- Front view.
+- Side view if available.
+- Expression assets.
+- Pose assets.
+
+A character must remain visually consistent across scenes.
+
+If the user imports a transparent PNG character cutout, preserve that exact visual identity.
+
+Do not automatically replace imported characters with the existing generic SVG character.
+
+The original SVG characters should remain available as fallback assets.
+
+## 5.4 Environment library
+
+Create reusable locations and background packs.
+
+Include the existing locations:
+
+- Hallway.
+- Apartment.
+- Elevator.
+- Bedroom.
+- Street.
+- School.
+- Stairs.
+- Office.
+- Warehouse.
+- Security room.
+- Rooftop.
+- Station.
+
+Allow users to add unlimited custom environments.
+
+An environment can have:
+
+- Background.
+- Midground.
+- Foreground.
+- Lighting.
+- Particles.
+- Weather.
+- Depth information.
+- Props.
+- Camera limits.
+
+Do not limit the entire film to one background image.
+
+Every scene must be able to use its own background.
+
+---
+
+# PART 6 — CINEMATIC VISUAL ENGINE
+
+This is the highest-priority creative engineering task.
+
+Build a hybrid visual engine that combines:
+
+1. Existing procedural SVG animation.
+2. Imported character artwork.
+3. Imported environment artwork.
+4. Multi-layer 2.5D composition.
+5. Optional imported video footage.
+
+Do not claim to generate new AI images or videos.
+
+The engine should produce polished visuals from available assets.
+
+## 6.1 Rendering modes
+
+Create four rendering modes:
+
+### MODE A — Procedural Animation
+
+Use the existing SVG character rigs and environment renderer.
+
+Improve character motion, lighting, props and camera.
+
+### MODE B — 2.5D Cinematic
+
+Use multiple image layers with depth.
+
+Implement:
+
+- Parallax.
+- Depth separation.
+- Perspective movement.
+- Foreground blur.
+- Background blur.
+- Camera dolly.
+- Pan.
+- Tilt.
+- Slow zoom.
+- Rack-focus simulation.
+- Lighting overlays.
+- Volumetric-light simulation.
+- Atmospheric particles.
+- Rain.
+- Fog.
+- Dust.
+- Film grain.
+- Vignette.
+
+Avoid random movement.
+
+Motion must have a purpose in the scene.
+
+### MODE C — Imported Scene Artwork
+
+Allow a complete externally generated illustration or background to become the base of a scene.
+
+Apply controlled cinematic movement:
+
+- Ken Burns.
+- Pan.
+- Zoom.
+- Layer movement.
+- Lighting.
+- Focus simulation.
+- Particle effects.
+
+Avoid simply zooming every image in the same way.
+
+### MODE D — Hybrid Scene
+
+Combine:
+
+- Imported background.
+- Transparent character cutouts.
+- Existing SVG props.
+- Imported props.
+- Camera movement.
+- Light and atmosphere.
+- Subtitle layer.
+- Audio cues.
+
+This should become the recommended mode.
+
+## 6.2 Per-scene visual composition
+
+Each scene needs its own composition manifest.
+
+Allow:
+
+- One main background.
+- Multiple midground layers.
+- Multiple foreground layers.
+- Multiple character layers.
+- Multiple props.
+- Optional video layer.
+- Lighting layer.
+- Effects layer.
+- Subtitle layer.
+
+Every layer should have:
+
+- Position.
+- Scale.
+- Rotation.
+- Opacity.
+- Depth.
+- Blend mode.
+- Entrance animation.
+- Exit animation.
+- Duration.
+
+Preserve the user's asset choices when changing scenes.
+
+## 6.3 Parallax algorithm
+
+Implement a reusable depth system.
+
+For example:
+
+- Background: 0.15 movement multiplier.
+- Midground: 0.4.
+- Character: 0.8.
+- Foreground: 1.1.
+
+These are starting defaults, not fixed values.
+
+Use smooth easing.
+
+Avoid excessive parallax that makes the image look artificial.
+
+## 6.4 Lighting engine
+
+Support:
+
+- Key light.
+- Fill light.
+- Rim light.
+- Window light.
+- Phone light.
+- Neon.
+- Flicker.
+- Street lights.
+- Volumetric simulation.
+- Shadow overlays.
+
+Light should respond to scene settings.
+
+Example:
+
+A character receives a mysterious phone notification in a dark room.
+
+The phone should illuminate the character's face, not just display a static glow.
+
+## 6.5 Character animation improvements
+
+Preserve the existing actor actions and expressions.
+
+Expand the system with:
+
+- Natural idle breathing.
+- Head turns.
+- Eye movement.
+- Blink timing.
+- Hand gestures.
+- Body lean.
+- Weight shifting.
+- Walking cycles.
+- Running cycles.
+- Fear reaction.
+- Surprise reaction.
+- Looking at props.
+- Interaction with doors.
+- Interaction with phones.
+- Object pickup.
+- Sitting.
+- Standing.
+- Falling.
+
+Support imported character poses.
+
+Use interpolation and easing to avoid robotic movement.
+
+Do not animate characters when the scene does not require it.
+
+## 6.6 Lip-sync
+
+Provide two modes:
+
+- Simple audio-envelope mouth movement.
+- Manual mouth cue timing.
+
+If imported audio exists, estimate speech segments from waveform energy.
+
+Do not claim phoneme-accurate lip-sync unless actual phoneme alignment is available.
+
+Support an option to hide the mouth animation when using voice-over storytelling.
+
+---
+
+# PART 7 — CINEMATIC CAMERA DIRECTOR
+
+The current camera system must be upgraded into a reusable shot-planning engine.
+
+Supported shots:
+
+- Establishing Shot.
+- Wide Shot.
+- Medium Shot.
+- Close-up.
+- Extreme Close-up.
+- Over-the-Shoulder.
+- POV.
+- Insert Shot.
+- Reaction Shot.
+- Profile Shot.
+- Low Angle.
+- High Angle.
+- Dutch Angle.
+
+Supported camera movements:
+
+- Dolly In.
+- Dolly Out.
+- Pan.
+- Tilt.
+- Tracking.
+- Slow Zoom.
+- Reveal.
+- Focus.
+- Camera Shake.
+- Static Hold.
+
+The camera should be driven by scene metadata.
+
+Do not choose camera movement randomly.
+
+## 7.1 Camera continuity
+
+Implement:
+
+- Character screen-direction consistency.
+- Match-on-action.
+- Eyeline consistency.
+- Subject framing.
+- Axis-of-action awareness.
+- Scene-to-scene visual continuity.
+- Safe composition.
+
+If the character exits the left side of a scene, avoid accidentally entering from the wrong side in the next scene unless the screenplay requires it.
+
+## 7.2 Reveal shots
+
+Create specialized reveal compositions for plot twists.
+
+Examples:
+
+- Dolly out reveals another person in the background.
+- Close-up reveals a detail on a photograph.
+- Rack focus reveals a reflection.
+- POV reveals that a character is standing behind the protagonist.
+- A wide shot reveals that the room is not what the audience assumed.
+
+The system must use available assets and screenplay descriptions.
+
+Never invent a story reveal.
+
+## 7.3 Shot variation
+
+Detect repetitive camera sequences.
+
+Avoid:
+
+- Ten consecutive close-ups.
+- Every scene using the same dolly-in.
+- Repeated identical transitions.
+- Unnecessary camera shake.
+- Excessive zoom effects.
+
+Use a balanced shot sequence.
+
+Keep important visual information readable.
+
+---
+
+# PART 8 — STORY PACING AND EDITING ENGINE
+
+Implement a deterministic editing engine.
+
+This engine must not use an LLM.
+
+It analyzes:
+
+- Scene duration.
+- Narration duration.
+- Dialogue.
+- Scene beat.
+- Camera movement.
+- Sound effects.
+- Transition.
+- Plot twist location.
+
+## 8.1 Opening hook
+
+The first 1–3 seconds must immediately introduce a compelling visual or narrative question.
+
+No long logo intro.
+
+No generic title animation before the story begins.
+
+No unnecessary black screen.
+
+The first visual must support the opening narration or action.
+
+## 8.2 Pacing
+
+Use different pacing for different story beats.
+
+Suggested starting defaults:
+
+- Hook: 1–3 seconds.
+- Setup: 3–7 seconds.
+- Escalation: 2–6 seconds.
+- Reveal: 2–5 seconds.
+- Final reveal: 3–7 seconds.
+- Ending: enough time to understand and absorb the final image.
+
+These are adjustable guidelines.
+
+Do not force every scene into the same duration.
+
+## 8.3 Cut timing
+
+Support cuts based on:
+
+- Sentence boundaries.
+- Dialogue boundaries.
+- Sound-effect cues.
+- Character actions.
+- Story beat changes.
+- Reveal moments.
+
+Use voice audio duration as the actual timeline source whenever possible.
+
+Avoid cutting a sentence halfway through.
+
+## 8.4 Suspense
+
+Create an optional suspense timing system:
+
+- Short pause before a reveal.
+- Brief visual hold after an important clue.
+- Sound reduction before a twist.
+- Controlled impact on reveal.
+- Quiet ending after emotional resolution.
+
+Do not add suspense effects to every scene.
+
+## 8.5 Scene transition engine
+
+Support:
+
+- Hard cut.
+- Match cut.
+- Fade.
+- Flash.
+- Directional transition.
+- Light-based transition.
+- Audio bridge.
+
+Use transitions sparingly.
+
+A hard cut is often better than an elaborate transition.
+
+---
+
+# PART 9 — AUDIO PRODUCTION STUDIO
+
+No paid API.
+
+Support local and imported audio.
+
+## 9.1 Voice sources
+
+- Imported AI-generated WAV.
+- Imported MP3.
+- Imported M4A.
+- User-recorded narration.
+- Piper local TTS.
+- eSpeak NG fallback.
+
+Keep Piper and eSpeak optional.
+
+Do not require an LLM.
+
+## 9.2 Multi-speaker audio
+
+Allow each character to have:
+
+- Voice asset.
+- Voice profile.
+- Volume.
+- Pitch if supported.
+- Speaking rate if supported.
+- Delay.
+- Fade.
+- Pause.
+- Scene association.
+
+Allow separate voice tracks per character.
+
+Do not force every character to use the narrator voice.
+
+## 9.3 Audio mixing
+
+Create a proper audio mixer.
+
+Tracks:
+
+- Narration.
+- Dialogue.
+- Music.
+- Ambient.
+- Sound effects.
+
+Features:
+
+- Gain.
+- Fade in.
+- Fade out.
+- Ducking.
+- Crossfade.
+- Silence trimming where safe.
+- Peak detection.
+- Loudness normalization.
+- Clipping detection.
+
+Prioritize voice intelligibility.
+
+The music must never overpower dialogue.
+
+Use FFmpeg filters where appropriate.
+
+Use a consistent export target, with configurable loudness and true-peak limits.
+
+Do not hardcode one audio level for every genre.
+
+## 9.4 Sound library
+
+Create reusable licensed sound-effect collections.
+
+Categories:
+
+- Footsteps.
+- Doors.
+- Elevator.
+- Phone notification.
+- Rain.
+- Wind.
+- Heartbeat.
+- Suspense.
+- Impact.
+- Room ambience.
+- Mechanical sounds.
+- Transitions.
+
+Allow user import.
+
+Track asset source and license.
+
+Never automatically download copyrighted music.
+
+---
+
+# PART 10 — PROFESSIONAL SUBTITLE ENGINE
+
+Subtitles are essential for short-form storytelling.
+
+Create a professional subtitle engine.
+
+Presets:
+
+1. Cinematic.
+2. Minimal.
+3. Bold.
+4. Kinetic.
+5. Word Highlight.
+6. Dialogue Focus.
+
+Requirements:
+
+- Full Vietnamese Unicode.
+- Correct diacritics.
+- Font fallback.
+- High contrast.
+- Background or stroke.
+- Maximum two lines.
+- Configurable line width.
+- Adjustable line spacing.
+- Adjustable vertical position.
+- Subtitle timing.
+- Scene-based subtitles.
+- SRT export.
+- VTT export.
+
+Use actual audio timing when available.
+
+For imported WAV, allow imported SRT/VTT or manual timing correction.
+
+Do not claim perfect word-level synchronization if only sentence-level timing is available.
+
+## TikTok subtitle safe zones
+
+Add a TikTok interface overlay preview.
+
+Show:
+
+- Top UI region.
+- Right-side interaction buttons.
+- Bottom caption and description region.
+- Main visual safe area.
+
+Allow users to toggle the overlay.
+
+Important text and faces must not be hidden behind TikTok interface elements.
+
+Support subtitle templates that emphasize selected words without covering the character's face.
+
+---
+
+# PART 11 — TIKTOK PRODUCTION PROFILES
+
+TikTok is the primary export target.
+
+Create these production profiles.
+
+## PROFILE A — TIKTOK DISCOVERY
+
+- Duration: 30–60 seconds.
+- Strong opening hook.
+- Fast but readable pacing.
+- Clear central conflict.
+- Strong ending.
+- Optimized vertical framing.
+
+Use this profile for audience discovery and short storytelling.
+
+## PROFILE B — TIKTOK STORY
+
+- Duration: 65–90 seconds.
+- More character development.
+- Multiple escalating reveals.
+- Strong narrative payoff.
+- Original visual assets.
+- Better emotional development.
+
+## PROFILE C — CREATOR REWARDS CANDIDATE
+
+- Duration: 65–120 seconds.
+- Original, high-quality storytelling.
+- Strong narrative coherence.
+- Meaningful scene development.
+- No repetitive filler.
+- No slideshow-only output.
+- No reused third-party compilations.
+
+This profile only prepares videos that may satisfy the content-length and originality aspects of Creator Rewards.
+
+It must NOT claim that the user or account is eligible.
+
+Eligibility depends on age, account standing, supported country, followers, views and TikTok's current program rules.
+
+## PROFILE D — SERIALIZED MYSTERY
+
+- 60–120 seconds.
+- Episode continuity.
+- Recurring characters.
+- Recurring locations.
+- Story arcs.
+- Cliffhanger.
+- Previous episode references.
+- Next episode setup.
+
+Allow a season to contain multiple episodes.
+
+Preserve character and environment consistency between episodes.
+
+---
+
+# PART 12 — EXPORT ENGINE
+
+Create professional TikTok export presets.
+
+Default:
+
+- 1080 × 1920.
+- 9:16.
+- 30 FPS.
+- MP4.
+- H.264.
+- AAC-LC.
+- 48 kHz audio.
+- yuv420p.
+- Fast-start MP4.
+- Configurable bitrate or CRF.
+
+Optional:
+
+- 60 FPS if source material and render quality justify it.
+- Lower-resolution preview.
+- Higher-quality archival master.
+
+Use FFmpeg with stable settings.
+
+Do not upscale low-resolution artwork and pretend it is genuine high-resolution content.
+
+Preserve aspect ratio.
+
+Do not stretch characters.
+
+## Export package
+
+Each completed episode must have:
+
+outputs/
+  episode-0001/
+    final.mp4
+    preview.mp4
+    cover.png
+    subtitles.srt
+    subtitles.vtt
+    script.md
+    story.json
+    production-manifest.json
+    tiktok-caption.txt
+    hashtags.txt
+    asset-licenses.json
+    quality-report.json
+    contact-sheet.png
+    render-info.json
+
+The export package must be reusable for later revisions.
+
+## Cover generator
+
+Allow:
+
+- Selecting a frame.
+- Selecting a cover asset.
+- Adding a title.
+- Adjusting title position.
+- Safe-zone preview.
+- Exporting PNG.
+
+Do not use a generic title card for every film.
+
+## TikTok metadata assistant
+
+Generate metadata locally from the imported script and user-entered keywords.
+
+Include:
+
+- Three title options.
+- Caption.
+- Hashtags.
+- Content summary.
+- Search keywords.
+- Suggested series name.
+- AI disclosure reminder if applicable.
+
+No web scraping.
+
+No AI API.
+
+No guaranteed reach or revenue claims.
+
+---
+
+# PART 13 — TIKTOK ANALYTICS AND IMPROVEMENT LOOP
+
+Create a local analytics module.
+
+The user manually enters statistics from TikTok Studio.
+
+Metrics:
+
+- Views.
+- Likes.
+- Comments.
+- Shares.
+- Favorites.
+- New followers.
+- Average watch time.
+- Completion rate.
+- Video duration.
+- Search traffic if available.
+- Audience retention observations.
+
+Allow snapshots at:
+
+- 24 hours.
+- 72 hours.
+- 7 days.
+
+Calculate:
+
+- Like rate.
+- Comment rate.
+- Share rate.
+- Save rate.
+- Follower conversion.
+- Average watch percentage.
+- Completion rate.
+- Views per hour where data permits.
+
+Compare episodes by:
+
+- Genre.
+- Hook type.
+- Duration.
+- Opening shot.
+- Subtitle style.
+- Visual style.
+- Story structure.
+
+Create a dashboard:
+
+BEST PERFORMING EPISODES
+
+BEST HOOKS
+
+BEST GENRES
+
+AVERAGE WATCH TIME
+
+COMPLETION RATE
+
+FOLLOWER CONVERSION
+
+## Improvement suggestions
+
+Use transparent, deterministic rules.
+
+Examples:
+
+- If average watch duration is low, review the opening and scene pacing.
+- If viewers drop at a particular scene, inspect its duration and visual clarity.
+- If shares are high, study the story's emotional or surprising ending.
+- If completion is low, compare the length and payoff.
+- If search traffic is strong, retain relevant keywords.
+
+Do not pretend to know TikTok's private recommendation algorithm.
+
+Do not predict viral success.
+
+Do not promise earnings.
+
+Do not use bots, fake views, fake engagement or automated spam.
+
+Do not automatically publish duplicate copies of the same video.
+
+---
+
+# PART 14 — RIGHTS, ORIGINALITY AND AI DISCLOSURE
+
+Create a rights and compliance checklist.
+
+For every imported asset, track:
+
+- Source.
+- Creator.
+- License.
+- Commercial usage permission.
+- Attribution requirements.
+
+Warn the user when license information is missing.
+
+Do not automatically assume that AI-generated assets are commercially unrestricted.
+
+Support a disclosure reminder for AI-generated content.
+
+TikTok may require labeling realistic AI-generated images, audio and video, and encourages disclosure for fully AI-generated or significantly AI-edited content.
+
+Provide a manual reminder in the export checklist.
+
+Do not automatically claim that a video is exempt from disclosure.
+
+Avoid:
+
+- Unlicensed copyrighted music.
+- Reused third-party videos.
+- Unauthorized real-person voice cloning.
+- Impersonation.
+- Misleading realistic AI depictions.
+- Unauthorized likenesses of private individuals.
+- Inappropriate depictions of minors.
+
+Preserve originality and provenance metadata.
+
+---
+
+# PART 15 — QUALITY CONTROL ENGINE
+
+The quality-control engine must be a major part of the application.
+
+Do not mark a video as complete merely because FFmpeg exits successfully.
+
+## 15.1 Technical QC
+
+Check:
+
+- File exists.
+- Video stream exists.
+- Audio stream exists.
+- Correct aspect ratio.
+- Correct resolution.
+- Correct FPS.
+- Valid duration.
+- Valid codec.
+- Audio sample rate.
+- File readability.
+- Black frames.
+- Frozen frames.
+- Missing scene assets.
+- Audio clipping.
+- Excessive silence.
+- Subtitle overflow.
+- Subtitle timing.
+- Text outside safe area.
+- Missing final frame.
+- Corrupted export.
+
+Use FFprobe if available.
+
+## 15.2 Visual QC
+
+Extract representative frames.
+
+Create a contact sheet.
+
+Check:
+
+- Character visibility.
+- Composition.
+- Asset missing.
+- Cropping.
+- Subtitle overlap.
+- Black screen.
+- Scene consistency.
+- Repeated visuals.
+- Incorrect aspect ratio.
+
+If automated image analysis is unavailable, display frames for human review.
+
+Do not fabricate artistic quality scores.
+
+## 15.3 Story QC
+
+Use deterministic checks for:
+
+- Missing hook.
+- Missing ending.
+- Missing scene.
+- Duplicate scene IDs.
+- Invalid character references.
+- Missing clue scene.
+- Twist ordering.
+- Missing dialogue speaker.
+- Excessive scene duration.
+- Empty narration.
+- Repeated narration.
+- Inconsistent cast references.
+
+Semantic story quality must be identified as requiring human review.
+
+## 15.4 Quality report
+
+Every video must produce a report separating:
+
+A. Automatically measured results.
+
+B. Structural validation results.
+
+C. Human review requirements.
+
+D. Known limitations.
+
+Never mark a failed check as passed.
+
+---
+
+# PART 16 — PRODUCTION QUEUE
+
+Keep the existing sequential job queue.
+
+Improve it.
+
+Statuses:
+
+- Imported.
+- Validating.
+- Planning.
+- Preparing Assets.
+- Audio.
+- Animation.
+- Rendering.
+- Quality Check.
+- Completed.
+- Failed.
+- Paused.
+- Canceled.
+
+Features:
+
+- Multiple episodes.
+- Sequential rendering.
+- Pause.
+- Resume.
+- Cancel.
+- Retry.
+- Skip.
+- Checkpoint.
+- Per-stage logs.
+- Actual progress.
+- Error details.
+- Estimated remaining time only when enough measured data exists.
+
+Never fake progress.
+
+If the machine is interrupted, reuse valid cached artifacts.
+
+If the user changes only subtitles, do not regenerate the background or character assets.
+
+If the user changes one scene, invalidate only the affected scene and dependent stages.
+
+Never restart an entire production unnecessarily.
+
+---
+
+# PART 17 — USER INTERFACE REDESIGN
+
+Create a premium professional studio interface.
+
+The user is not a professional video editor.
+
+The interface should feel like a modern animation production application.
+
+Design direction:
+
+- Dark cinematic interface.
+- Deep charcoal background.
+- Purple and cyan accents.
+- Strong typography.
+- High contrast.
+- Premium panels.
+- Clear visual hierarchy.
+- Beautiful scene thumbnails.
+- Smooth but restrained animations.
+
+Do not create an excessively complex editor.
+
+## Sidebar
+
+1. Dashboard.
+2. Import Script.
+3. Create Production.
+4. Storyboard.
+5. Asset Library.
+6. Audio Studio.
+7. Render Queue.
+8. My Films.
+9. TikTok Analytics.
+10. Settings.
+
+## Dashboard
+
+Show:
+
+- Recent episodes.
+- Production queue.
+- Completed videos.
+- Failed jobs.
+- Storage.
+- Renderer status.
+- TTS status.
+- Asset library status.
+
+No Gemini API status.
+
+No AI API quota panel.
+
+## Create Production
+
+The main action should be:
+
+IMPORT SCRIPT
+
+Then:
+
+- Choose TikTok profile.
+- Choose visual mode.
+- Assign voice.
+- Select subtitle style.
+- Select output quality.
+- Preview.
+- Produce.
+
+Primary button:
+
+PRODUCE FILM
+
+## Storyboard
+
+Show a visual timeline.
+
+Each scene card must show:
+
+- Scene number.
+- Duration.
+- Thumbnail.
+- Characters.
+- Background.
+- Camera.
+- Narration.
+- Dialogue.
+- Plot twist markers.
+- Asset status.
+
+Allow simple scene editing.
+
+Do not require drag-and-drop for every task.
+
+## Asset Library
+
+Use searchable thumbnails.
+
+Allow filtering by:
+
+- Character.
+- Background.
+- Props.
+- Audio.
+- Video.
+- Recently imported.
+- License status.
+
+## Film Review
+
+Provide:
+
+- Vertical video player.
+- Safe-zone overlay.
+- Subtitle preview.
+- Timeline.
+- Scene navigation.
+- Quality report.
+- Export.
+- Open output folder.
+
+The entire application must default to Vietnamese.
+
+Support English UI optionally.
+
+---
+
+# PART 18 — FIRST-RUN EXPERIENCE
+
+First launch should not require an API key.
+
+The onboarding process must be:
+
+1. Check local environment.
+2. Check FFmpeg.
+3. Check Chrome or Edge.
+4. Check Remotion renderer.
+5. Check TTS.
+6. Select output folder.
+7. Import sample script.
+8. Produce a sample video.
+
+Provide clear setup instructions.
+
+If Piper is not installed, allow eSpeak fallback.
+
+If audio is imported, do not require TTS.
+
+If no background assets are imported, use the existing procedural SVG backgrounds.
+
+The user must be able to test the studio offline.
+
+---
+
+# PART 19 — DATA STORAGE AND PERFORMANCE
+
+Use local persistent storage.
+
+Preserve existing user data.
+
+Do not overwrite old episodes.
+
+Create a versioned migration strategy.
+
+Use asset hashing and caching.
+
+Optimize:
+
+- Image decoding.
+- Image dimensions.
+- SVG rendering.
+- Video encoding.
+- Audio mixing.
+- Memory usage.
+- Sequential rendering.
+
+Target environment:
+
+Windows 11.
+
+Intel Core i5-12400F.
+
+NVIDIA RTX 3050 6GB.
+
+RAM 16GB.
+
+The renderer must not assume GPU acceleration is available.
+
+Measure actual rendering performance.
+
+Use lower-resolution preview mode.
+
+Avoid loading all high-resolution assets into memory simultaneously.
+
+Do not run multiple heavy render jobs concurrently.
+
+---
+
+# PART 20 — SECURITY
+
+This is a local-first production application.
+
+Implement:
+
+- Safe file import.
+- Safe ZIP extraction.
+- Path traversal prevention.
+- File type validation.
+- File size limits.
+- SVG sanitization.
+- No execution of imported scripts.
+- JSON schema validation.
+- Localhost-only production server.
+- Appropriate request validation.
+- Backup and restore.
+- Atomic persistence.
+
+Never execute JavaScript embedded in an imported screenplay.
+
+Imported story JSON is data only.
+
+Do not expose local filesystem paths to untrusted remote requests.
+
+Do not create unnecessary public endpoints.
+
+---
+
+# PART 21 — IMPLEMENTATION ROADMAP
+
+Do not attempt to rewrite the entire repository in one operation.
+
+Work in controlled phases.
+
+## PHASE 0 — AUDIT AND BACKUP
+
+Inspect the entire repository.
+
+Identify:
+
+- Existing functionality.
+- Existing schema.
+- Existing rendering pipeline.
+- Existing audio pipeline.
+- Existing tests.
+- Current runtime dependencies.
+- Current Windows installation process.
+- Existing data compatibility risks.
+
+Create a baseline report.
+
+Work on a new branch:
+
+offline-production-upgrade
+
+Do not overwrite main.
+
+## PHASE 1 — REMOVE AI API
+
+- Remove Gemini API integration.
+- Remove Gemini settings.
+- Remove AI provider health.
+- Remove AI generation endpoints.
+- Remove Ollama references.
+- Preserve manual script import.
+- Preserve sample films.
+- Preserve rendering.
+- Preserve voice.
+- Preserve checkpoints.
+
+Create a clean no-API application.
+
+Gate: The application opens and manual screenplay import works with no API key.
+
+## PHASE 2 — SCRIPT IMPORT ENGINE
+
+- Build JSON import.
+- Build Markdown import.
+- Improve TXT import.
+- Build import wizard.
+- Build schema validation.
+- Build scene review.
+- Build external AI prompt toolkit.
+- Add production manifest.
+
+Gate: Import three different screenplay formats and preserve the original story.
+
+## PHASE 3 — ASSET LIBRARY
+
+- Character Bible.
+- Background manager.
+- Per-scene image assignments.
+- Prop library.
+- Audio library.
+- Video library.
+- Asset metadata.
+- Hashing.
+- License tracking.
+- Safe imports.
+
+Gate: Assign different assets to different scenes and save the project.
+
+## PHASE 4 — VISUAL ENGINE
+
+- Improve character animation.
+- Add imported transparent characters.
+- Add layered backgrounds.
+- Add parallax.
+- Add camera animation.
+- Add lighting.
+- Add atmospheric effects.
+- Add cinematic transitions.
+- Add per-scene visual composition.
+
+Gate: Produce a multi-scene animated video that does not look like a slideshow.
+
+## PHASE 5 — AUDIO AND SUBTITLES
+
+- Multi-speaker audio.
+- Imported voice.
+- Piper.
+- eSpeak fallback.
+- Audio mixing.
+- Ducking.
+- Sound effects.
+- Music.
+- Subtitle styles.
+- SRT/VTT.
+- Safe-zone captions.
+
+Gate: Produce a video with intelligible narration, balanced music and correctly synchronized subtitles.
+
+## PHASE 6 — TIKTOK EXPORT
+
+- TikTok Discovery.
+- TikTok Story.
+- Creator Rewards Candidate.
+- Vertical composition.
+- Safe-zone overlay.
+- Cover generator.
+- Metadata package.
+- Final MP4.
+
+Gate: Produce a technically valid TikTok-ready MP4.
+
+## PHASE 7 — QUALITY CONTROL
+
+- Technical QC.
+- Visual contact sheets.
+- Story validation.
+- Audio QC.
+- Subtitle QC.
+- Export report.
+
+Gate: A failed video cannot be marked as fully completed.
+
+## PHASE 8 — ANALYTICS
+
+- Manual TikTok statistics.
+- Performance comparisons.
+- Hook analysis.
+- Completion rate.
+- Watch duration.
+- Search performance.
+- Rule-based improvement suggestions.
+
+Gate: Analytics accurately reflects manually entered data.
+
+## PHASE 9 — UI AND FINAL OPTIMIZATION
+
+- Premium interface.
+- Responsive layout.
+- Vietnamese defaults.
+- One-click launcher.
+- Beginner onboarding.
+- Documentation.
+- Performance improvements.
+
+Gate: A nontechnical user can import a script, produce and export a video without using a terminal.
+
+---
+
+# PART 22 — TESTING AND ACCEPTANCE
+
+Run:
+
+npm test
+
+npm run build
+
+Add tests for:
+
+- JSON import.
+- Markdown import.
+- TXT import.
+- SRT import.
+- Invalid JSON.
+- Invalid enums.
+- Missing assets.
+- Duplicate asset hashing.
+- ZIP extraction safety.
+- Per-scene backgrounds.
+- Character consistency metadata.
+- Scene duration.
+- Voice duration.
+- Subtitle timing.
+- Audio mixing.
+- Queue resume.
+- Render retry.
+- Export codec.
+- 9:16 aspect ratio.
+- TikTok safe zones.
+- Quality reports.
+
+Replace obsolete Gemini API tests with offline production tests.
+
+Verify there are no remaining runtime references to:
+
+- GEMINI_API_KEY.
+- GEMINI_MODEL.
+- @google/genai.
+- Ollama.
+- Remote LLM endpoints.
+
+Test that the application starts without any API key or network connection.
+
+If external downloads are required for setup, distinguish installation requirements from runtime requirements.
+
+Render at least one complete sample film using an imported screenplay.
+
+Render a second sample using different scenes and different assets to prove the pipeline is reusable.
+
+Actually inspect:
+
+- The video.
+- Representative frames.
+- Audio.
+- Subtitles.
+- Duration.
+- Output package.
+
+Do not claim a successful render without a real MP4.
+
+Do not claim visual quality has improved without comparing actual rendered outputs.
+
+If the AI Studio environment cannot perform a Windows production render, clearly state what must be tested locally.
+
+---
+
+# PART 23 — FINAL PRODUCT ACCEPTANCE
+
+TWIST FACTORY is only considered ready when:
+
+- [ ] No AI API is required.
+- [ ] No API key is requested.
+- [ ] No Ollama is required.
+- [ ] Manual script import works.
+- [ ] External AI prompt toolkit works.
+- [ ] JSON screenplay is validated.
+- [ ] Markdown screenplay is supported.
+- [ ] TXT screenplay is supported.
+- [ ] Per-scene assets work.
+- [ ] Character consistency is maintained.
+- [ ] Camera system works.
+- [ ] Animation system works.
+- [ ] 2.5D composition works.
+- [ ] Imported audio works.
+- [ ] Local TTS works when installed.
+- [ ] Subtitles are readable.
+- [ ] TikTok safe-zone preview works.
+- [ ] Render queue works.
+- [ ] Resume and retry work.
+- [ ] MP4 export works.
+- [ ] Quality report works.
+- [ ] TikTok metadata package works.
+- [ ] Analytics works without TikTok API.
+- [ ] Windows launcher works.
+- [ ] AI Studio Preview works.
+- [ ] Existing sample films remain available.
+- [ ] Existing data is preserved.
+- [ ] Tests pass.
+- [ ] Build passes.
+- [ ] At least one complete production has been inspected.
+
+---
+
+# PART 24 — STRICT EXECUTION INSTRUCTIONS
+
+Start by inspecting the existing repository.
+
+Do not generate a replacement app.
+
+Do not delete existing working modules before understanding their dependencies.
+
+Do not create fake functionality.
+
+Do not replace a complex production algorithm with a hardcoded demonstration.
+
+Do not add unnecessary AI APIs.
+
+Do not add an account system, payment system, subscription system or cloud backend.
+
+Do not implement automatic TikTok posting.
+
+Do not claim that an application can guarantee viral reach or creator revenue.
+
+Prioritize actual film quality over feature count.
+
+When a phase is complete:
+
+1. Run tests.
+2. Run build.
+3. Inspect changes.
+4. Update PROGRESS.md.
+5. Update KNOWN_ISSUES.md.
+6. Save a checkpoint.
+7. Continue to the next phase.
+
+Keep implementation focused.
+
+If the context or coding quota becomes limited, write a complete checkpoint so development can continue without rebuilding or rereading everything.
+
+Final report must contain:
+
+- Exact files changed.
+- Features actually implemented.
+- Tests actually passed.
+- Real video output path.
+- Video resolution.
+- FPS.
+- Duration.
+- Actual render time.
+- Known limitations.
+- Windows setup instructions.
+- Confirmation that no runtime AI API is required.
+
+BEGIN WITH PHASE 0.
+
+THE FINAL GOAL IS NOT TO BUILD AN AI CHATBOT.
+
+THE FINAL GOAL IS TO BUILD A PROFESSIONAL OFFLINE ANIMATION PRODUCTION STUDIO THAT TURNS AN EXTERNALLY WRITTEN SCREENPLAY INTO A HIGH-QUALITY, ORIGINAL, TIKTOK-READY ANIMATED FILM.
